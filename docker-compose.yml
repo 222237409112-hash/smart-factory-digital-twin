@@ -1,0 +1,52 @@
+
+
+services:
+  database:
+    image: postgres:16
+    container_name: factory_database
+    environment:
+      POSTGRES_DB: factory
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: factory123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d factory"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  simulator:
+    build: .
+    container_name: factory_simulator
+    command: python simulator.py
+    environment:
+      DB_HOST: database
+      DB_NAME: factory
+      DB_USER: admin
+      DB_PASSWORD: factory123
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    container_name: factory_dashboard
+    command: streamlit run dashboard.py --server.address=0.0.0.0
+    environment:
+      DB_HOST: database
+      DB_NAME: factory
+      DB_USER: admin
+      DB_PASSWORD: factory123
+    ports:
+      - "8501:8501"
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
